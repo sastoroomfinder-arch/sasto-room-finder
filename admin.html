@@ -552,11 +552,16 @@ function customerWhatsAppNumber(value){
   if(p.length===10&&!p.startsWith("977"))p="977"+p;
   return /^\d{8,15}$/.test(p)?p:"";
 }
-function inquiryWhatsAppUrl(x){
-  const p=customerWhatsAppNumber(x.phone);
+function businessWhatsAppReplyUrl(customerPhone,message){
+  const p=customerWhatsAppNumber(customerPhone);
   if(!p)return "";
+  // Android: explicitly open WhatsApp Business (com.whatsapp.w4b), not personal WhatsApp.
+  // The sender account must be logged into WhatsApp Business with Sasto's business number.
+  return "intent://send?phone="+p+"&text="+encodeURIComponent(message)+"#Intent;scheme=whatsapp;package=com.whatsapp.w4b;end";
+}
+function inquiryWhatsAppUrl(x){
   const msg="Hello "+(x.name||"")+", regarding your inquiry for "+(x.property_title||"the property")+" at Sasto Room Finder. Please let us know how we can help you.";
-  return "https://wa.me/"+p+"?text="+encodeURIComponent(msg);
+  return businessWhatsAppReplyUrl(x.phone,msg);
 }
 async function markInquiryReplied(id){
   const {error}=await db.from("inquiries").update({status:"replied"}).eq("id",id);
@@ -570,7 +575,7 @@ async function loadInquiries(){
   const {data,error}=await q;
   if(error){$("inqBody").innerHTML='<tr><td colspan="7" class="empty">'+esc(error.message)+'</td></tr>';return}
   inquiries=data||[];
-  $("inqBody").innerHTML=inquiries.length?inquiries.map(x=>{const replyUrl=inquiryWhatsAppUrl(x);return '<tr><td>'+esc(x.property_title||"—")+'</td><td>'+esc(x.name||"—")+'</td><td>'+esc(x.phone||"—")+'</td><td>'+esc(x.message||"")+'</td><td>'+new Date(x.created_at).toLocaleString()+'</td><td><span class="badge '+(x.status==="new"?"pending":"approved")+'">'+esc(x.status||"new")+'</span></td><td><div class="actions">'+(replyUrl?'<a class="ib" target="_blank" rel="noopener noreferrer" href="'+replyUrl+'">💬 Reply</a>':'<button class="ib" type="button" disabled title="No valid customer phone number">No customer phone</button>')+' <button class="ib" onclick="markInquiryReplied('+JSON.stringify(x.id)+')">✓ Replied</button></div></td></tr>'}).join(""):'<tr><td colspan="7" class="empty">No inquiries yet.</td></tr>';
+  $("inqBody").innerHTML=inquiries.length?inquiries.map(x=>{const replyUrl=inquiryWhatsAppUrl(x);return '<tr><td>'+esc(x.property_title||"—")+'</td><td>'+esc(x.name||"—")+'</td><td>'+esc(x.phone||"—")+'</td><td>'+esc(x.message||"")+'</td><td>'+new Date(x.created_at).toLocaleString()+'</td><td><span class="badge '+(x.status==="new"?"pending":"approved")+'">'+esc(x.status||"new")+'</span></td><td><div class="actions">'+(replyUrl?'<a class="ib" target="_blank" rel="noopener noreferrer" href="'+replyUrl+'">💬 Reply via Business WhatsApp</a>':'<button class="ib" type="button" disabled title="No valid customer phone number">No customer phone</button>')+' <button class="ib" onclick="markInquiryReplied('+JSON.stringify(x.id)+')">✓ Replied</button></div></td></tr>'}).join(""):'<tr><td colspan="7" class="empty">No inquiries yet.</td></tr>';
 }
 
 function alertPriceValue(v){const n=Number(String(v??"").replace(/,/g,"").replace(/[^\d.]/g,""));return Number.isFinite(n)&&n>0?n:null}
@@ -581,10 +586,8 @@ function propertyMatchesClientAlert(r,a){
  return (!q||rq.includes(q))&&(!at||rt===at)&&(!min||(p!=null&&p>=min))&&(!max||(p!=null&&p<=max))&&r.status==="available"&&r.approval_status==="approved";
 }
 function alertWhatsAppUrl(x){
- const p=customerWhatsAppNumber(x.phone);
- if(!p)return "";
  const msg="Hello "+(x.name||"")+", this is Sasto Room Finder regarding your property request"+(x.location?" in "+x.location:"")+". We found listings that may match your requirements. Would you like us to share the details?";
- return "https://wa.me/"+p+"?text="+encodeURIComponent(msg);
+ return businessWhatsAppReplyUrl(x.phone,msg);
 }
 async function loadPropertyAlerts(){
  if(!isAdmin())return;
