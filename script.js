@@ -1078,6 +1078,7 @@ function alertMatches(r,a){const q=String(a.location||"").toLowerCase().trim(),r
 function renderAlerts(){const box=$("alertList");if(!box)return;const a=getAlerts();box.innerHTML=a.length?a.map((x,i)=>'<span class="srf-alert-chip">🔔 '+E(x.location||"Any location")+' · '+E(x.type||"Any type")+' · '+E(x.minPrice||"0")+'–'+E(x.maxPrice||"Any")+' <button type="button" onclick="deletePropertyAlert('+i+')" aria-label="Delete alert">×</button></span>').join(""):""}
 async function savePropertyAlert(){
  const name=$("alertName")?.value.trim()||"",phone=$("alertPhone")?.value.trim()||"",email=$("alertEmail")?.value.trim()||"",location=$("alertLocation")?.value.trim()||"",typeV=$("alertType")?.value||"",minPrice=$("alertMinPrice")?.value.trim()||"",maxPrice=$("alertMaxPrice")?.value.trim()||"";
+ if(!document.getElementById("alertPrivacyConsent")?.checked){alert("Please read the Privacy Policy and agree before saving your alert.");return}
  if(!name||(!phone&&!email)){alert("Please enter your name and either a phone/WhatsApp number or email.");return}
  if(!location&&!typeV&&!minPrice&&!maxPrice){alert("Choose at least one property alert condition.");return}
  const payload={name,phone:phone||null,email:email||null,location:location||null,property_type:typeV||null,min_price:alertNum(minPrice),max_price:alertNum(maxPrice),active:true};
