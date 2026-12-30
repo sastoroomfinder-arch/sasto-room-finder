@@ -222,7 +222,7 @@ async function initSupabase(){
   try{
     const sb=await window.__supabaseReady;
     if(!/^https:\/\/[^\s]+\.supabase\.co(?:\/.*)?$/.test(SUPABASE_URL)){throw new Error("Supabase URL is invalid: "+SUPABASE_URL)}
-    db=sb.createClient(SUPABASE_URL,SUPABASE_KEY);
+    db=sb.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:false,autoRefreshToken:true,detectSessionInUrl:true}});
     window.db=db;
   }catch(e){
     window.__adminInitError=e;
@@ -821,9 +821,8 @@ async function boot(){
       hashParams.has("access_token") ||
       hashParams.has("refresh_token");
 
-    const {data:{session}}=await db.auth.getSession();
-
     if(hasRecoveryParams){
+      const {data:{session}}=await db.auth.getSession();
       recoveryMode=true;
       if(session){
         showOwnerResetForm("Reset link verified. Enter your new password below.");
@@ -831,8 +830,11 @@ async function boot(){
         $("lm").style.color="#b42318";
         $("lm").textContent="This reset link could not be verified. Please request a new password-reset email.";
       }
-    }else if(session){
-      await start();
+    }else{
+      // Require credentials whenever the admin/owner portal is opened.
+      // Clear any old browser session so a previously logged-in account cannot
+      // silently reopen the dashboard after the page is revisited.
+      await db.auth.signOut({scope:"local"});
     }
   }catch(e){
     console.error(e);
