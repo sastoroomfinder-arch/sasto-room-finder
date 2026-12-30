@@ -545,11 +545,17 @@ async function loadOwners(){
   owners=data||[];
   $("ownersBody").innerHTML=owners.length?owners.map(o=>'<tr><td>'+esc(o.full_name||"—")+'</td><td>'+esc(o.email||"—")+'</td><td>'+esc(o.phone||"—")+'</td><td>'+new Date(o.created_at).toLocaleDateString()+'</td><td>'+rooms.filter(r=>String(r.owner_id)===String(o.id)).length+'</td></tr>').join(""):'<tr><td colspan="5" class="empty">No owners found.</td></tr>';
 }
-function inquiryWhatsAppUrl(x){
-  let p=String(x.phone||"").replace(/\D/g,"");
+function customerWhatsAppNumber(value){
+  let p=String(value||"").replace(/\D/g,"");
+  if(p.startsWith("00"))p=p.slice(2);
   if(p.startsWith("0"))p="977"+p.slice(1);
-  if(!p.startsWith("977")&&p.length===10)p="977"+p;
-  const msg="Hello "+(x.name||"")+" , regarding your inquiry for "+(x.property_title||"the property")+" at Sasto Room Finder. Please let us know how we can help you.";
+  if(p.length===10&&!p.startsWith("977"))p="977"+p;
+  return /^\d{8,15}$/.test(p)?p:"";
+}
+function inquiryWhatsAppUrl(x){
+  const p=customerWhatsAppNumber(x.phone);
+  if(!p)return "";
+  const msg="Hello "+(x.name||"")+", regarding your inquiry for "+(x.property_title||"the property")+" at Sasto Room Finder. Please let us know how we can help you.";
   return "https://wa.me/"+p+"?text="+encodeURIComponent(msg);
 }
 async function markInquiryReplied(id){
@@ -564,7 +570,7 @@ async function loadInquiries(){
   const {data,error}=await q;
   if(error){$("inqBody").innerHTML='<tr><td colspan="7" class="empty">'+esc(error.message)+'</td></tr>';return}
   inquiries=data||[];
-  $("inqBody").innerHTML=inquiries.length?inquiries.map(x=>'<tr><td>'+esc(x.property_title||"—")+'</td><td>'+esc(x.name||"—")+'</td><td>'+esc(x.phone||"—")+'</td><td>'+esc(x.message||"")+'</td><td>'+new Date(x.created_at).toLocaleString()+'</td><td><span class="badge '+(x.status==="new"?"pending":"approved")+'">'+esc(x.status||"new")+'</span></td><td><div class="actions"><a class="ib" target="_blank" rel="noopener" href="'+inquiryWhatsAppUrl(x)+'">💬 Reply</a> <button class="ib" onclick="markInquiryReplied('+JSON.stringify(x.id)+')">✓ Replied</button></div></td></tr>').join(""):'<tr><td colspan="7" class="empty">No inquiries yet.</td></tr>';
+  $("inqBody").innerHTML=inquiries.length?inquiries.map(x=>{const replyUrl=inquiryWhatsAppUrl(x);return '<tr><td>'+esc(x.property_title||"—")+'</td><td>'+esc(x.name||"—")+'</td><td>'+esc(x.phone||"—")+'</td><td>'+esc(x.message||"")+'</td><td>'+new Date(x.created_at).toLocaleString()+'</td><td><span class="badge '+(x.status==="new"?"pending":"approved")+'">'+esc(x.status||"new")+'</span></td><td><div class="actions">'+(replyUrl?'<a class="ib" target="_blank" rel="noopener noreferrer" href="'+replyUrl+'">💬 Reply</a>':'<button class="ib" type="button" disabled title="No valid customer phone number">No customer phone</button>')+' <button class="ib" onclick="markInquiryReplied('+JSON.stringify(x.id)+')">✓ Replied</button></div></td></tr>'}).join(""):'<tr><td colspan="7" class="empty">No inquiries yet.</td></tr>';
 }
 
 function alertPriceValue(v){const n=Number(String(v??"").replace(/,/g,"").replace(/[^\d.]/g,""));return Number.isFinite(n)&&n>0?n:null}
@@ -575,9 +581,9 @@ function propertyMatchesClientAlert(r,a){
  return (!q||rq.includes(q))&&(!at||rt===at)&&(!min||(p!=null&&p>=min))&&(!max||(p!=null&&p<=max))&&r.status==="available"&&r.approval_status==="approved";
 }
 function alertWhatsAppUrl(x){
- let p=String(x.phone||"").replace(/\D/g,"");if(p.startsWith("0"))p="977"+p.slice(1);if(!p.startsWith("977")&&p.length===10)p="977"+p;
- if(!p)return "#";
- const msg="Hello "+(x.name||"")+" from Sasto Room Finder. We found property listings matching your request"+(x.location?" in "+x.location:"")+". Please let us know if you would like the details.";
+ const p=customerWhatsAppNumber(x.phone);
+ if(!p)return "";
+ const msg="Hello "+(x.name||"")+", this is Sasto Room Finder regarding your property request"+(x.location?" in "+x.location:"")+". We found listings that may match your requirements. Would you like us to share the details?";
  return "https://wa.me/"+p+"?text="+encodeURIComponent(msg);
 }
 async function loadPropertyAlerts(){
@@ -595,7 +601,8 @@ function renderPropertyAlerts(){
    const contact=(x.phone?esc(x.phone):"")+(x.phone&&x.email?"<br>":"")+(x.email?esc(x.email):"—");
    const looking=[x.location||"Any location",x.property_type||"Any type"].map(esc).join(" · ");
    const matchText=matches.length?matches.slice(0,2).map(r=>esc(r.title||"Property")).join(", ")+(matches.length>2?" +"+(matches.length-2)+" more":""):"No current match";
-   return '<tr><td><b>'+esc(x.name||"—")+'</b></td><td>'+contact+'</td><td>'+looking+'</td><td>Rs. '+esc(budget)+'</td><td><span class="badge '+(matches.length?"approved":"pending")+'">'+matches.length+' match'+(matches.length===1?"":"es")+'</span><br><small>'+matchText+'</small></td><td>'+new Date(x.created_at).toLocaleString()+'</td><td><span class="badge '+(x.active===false?"pending":"approved")+'">'+(x.active===false?"inactive":"active")+'</span></td><td><div class="actions">'+(x.phone?'<a class="ib" target="_blank" rel="noopener" href="'+alertWhatsAppUrl(x)+'">💬 WhatsApp</a> ':'')+'<button class="ib" onclick="togglePropertyAlertStatus('+JSON.stringify(x.id)+','+String(x.active!==false)+')">'+(x.active===false?"Activate":"Close")+'</button> <button class="ib" onclick="deletePropertyAlertAdmin('+JSON.stringify(x.id)+')">Delete</button></div></td></tr>';
+   const replyUrl=alertWhatsAppUrl(x);
+   return '<tr><td><b>'+esc(x.name||"—")+'</b></td><td>'+contact+'</td><td>'+looking+'</td><td>Rs. '+esc(budget)+'</td><td><span class="badge '+(matches.length?"approved":"pending")+'">'+matches.length+' match'+(matches.length===1?"":"es")+'</span><br><small>'+matchText+'</small></td><td>'+new Date(x.created_at).toLocaleString()+'</td><td><span class="badge '+(x.active===false?"pending":"approved")+'">'+(x.active===false?"inactive":"active")+'</span></td><td><div class="actions">'+(replyUrl?'<a class="ib" target="_blank" rel="noopener noreferrer" href="'+replyUrl+'">💬 Reply</a>':'<button class="ib" type="button" disabled title="No valid customer phone number">No customer phone</button>')+' <button class="ib" onclick="togglePropertyAlertStatus('+JSON.stringify(x.id)+','+String(x.active!==false)+')">'+(x.active===false?"Activate":"Close")+'</button> <button class="ib" onclick="deletePropertyAlertAdmin('+JSON.stringify(x.id)+')">Delete</button></div></td></tr>';
  }).join(""):'<tr><td colspan="8" class="empty">No client property alerts yet.</td></tr>';
 }
 async function togglePropertyAlertStatus(id,current){
